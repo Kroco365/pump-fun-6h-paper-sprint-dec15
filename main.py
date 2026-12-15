@@ -43,6 +43,12 @@ SIZE_FRAC_OF_REAL = 0.008
 SELL_FRAC_OF_REAL = 0.008
 MIN_BUY_SOL = 0.015
 SELL_RETRY_SLOTS = 20
+# Equity guard: a prize needs net PnL above zero, so once enough round
+# trips are banked for the guardrails, a deep drawdown stops new
+# entries instead of digging further.
+EQUITY_STOP_SOL = 9.55
+EQUITY_HALVE_SOL = 0.0
+EQUITY_GUARD_MIN_TRADED = 25
 TAKE_PROFIT = 0.35
 STOP_LOSS = 0.18
 TRAIL_ACTIVATE = 0.08
@@ -231,9 +237,22 @@ class Bot:
             self.pending_mints[mint] = "sell"
         return orders
 
-    def entry_orders(self, slot, touched, room):
+    def equity_sol(self, account, held):
+        cash = int((account or {}).get("cash_lamports", 10 * LAMPORTS))
+        total = cash / LAMPORTS
+        for mint, tokens in held.items():
+            c = self.coins.get(mint)
+            if c is None:
+                continue
+            total += tokens * c.price() / LAMPORTS
+        return total
+
+    def entry_orders(self, slot, touched, room, equity=10.0):
         if room <= 0:
             return []
+        if equity < EQUITY_STOP_SOL and len(self.traded) >= EQUITY_GUARD_MIN_TRADED:
+            return []
+        size_scale = 0.5 if equity < EQUITY_HALVE_SOL else 1.0
         cands = []
         for mint in touched:
             if mint in self.positions or mint in self.pending_mints:
@@ -282,7 +301,8 @@ class Bot:
         orders = []
         for _, mint in cands[:room]:
             c = self.coins[mint]
-            amt = min(SIZE_MAX_SOL, SIZE_FRAC_OF_REAL * c.real / LAMPORTS)
+            amt = size_scale * min(SIZE_MAX_SOL,
+                                   SIZE_FRAC_OF_REAL * c.real / LAMPORTS)
             if amt < MIN_BUY_SOL:
                 continue
             cid = self.next_id("buy")
@@ -318,7 +338,8 @@ class Bot:
         orders = self.exit_orders(slot, held)
         pending_buys = sum(1 for s in self.pending_mints.values() if s == "buy")
         room = self.max_open - len(self.positions) - pending_buys
-        orders += self.entry_orders(slot, touched, room)
+        equity = self.equity_sol(msg.get("account"), held)
+        orders += self.entry_orders(slot, touched, room, equity)
         return orders[: self.max_orders]
 
 
