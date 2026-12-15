@@ -46,7 +46,7 @@ SELL_RETRY_SLOTS = 20
 # Equity guard: a prize needs net PnL above zero, so once enough round
 # trips are banked for the guardrails, a deep drawdown stops new
 # entries instead of digging further.
-EQUITY_STOP_SOL = 9.55
+EQUITY_STOP_SOL = 9.25
 EQUITY_HALVE_SOL = 0.0
 EQUITY_GUARD_MIN_TRADED = 25
 TAKE_PROFIT = 0.35
