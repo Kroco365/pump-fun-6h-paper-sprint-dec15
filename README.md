@@ -30,7 +30,7 @@ Hot, liquid coins only, bought on a confirmed dip recovery:
   after a rejected sell so a coin whose real reserves have collapsed
   does not spam orders.
 - Equity guard: after 25 coins traded, if paper equity falls below
-  9.55 SOL the bot stops opening new positions rather than digging a
+  9.25 SOL the bot stops opening new positions rather than digging a
   deeper hole (a prize needs net PnL above zero).
 
 The bot is a pure function of its input stream — no clock, no
